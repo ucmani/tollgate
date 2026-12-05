@@ -1,0 +1,13 @@
+.env
+.venv
+keys.db
+keys.db-shm
+keys.db-wal
+tests
+*.db
+venv/
+.venv/
+__pycache__/
+.pytest_cache/
+.idea/
+.DS_Store
