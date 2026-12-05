@@ -2,6 +2,9 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from tollgate import metrics, proxy, system
 from tollgate.config import get_settings
@@ -23,8 +26,29 @@ async def lifespan(app: FastAPI):
     yield
     await app.state.client.aclose()
 
-
 app = FastAPI(title="Tollgate", lifespan=lifespan)
+
+def error_response(request, status, message, headers=None):
+    return JSONResponse(
+        {"error": {
+            "status": status,
+            "message": message,
+            "request_id": getattr(request.state, "request_id", None),
+        }},
+        status_code=status,
+        headers=headers,
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request, exc):
+    return error_response(request, exc.status_code, str(exc.detail), exc.headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    return error_response(request, 400, "invalid request")
+
 app.middleware("http")(add_request_id)
 app.include_router(proxy.router)
 app.include_router(metrics.router)
