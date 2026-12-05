@@ -18,10 +18,14 @@ from tollgate.metrics import (
 from tollgate.usage import usage_from_json, usage_from_sse_tail
 from tollgate.validation import validate_body
 
+from pydantic import ValidationError
+from tollgate.schemas import ChatRequest
+
 router = APIRouter()
 
 
-async def read_body(request: Request) -> dict:
+
+async def read_raw_body(request: Request) -> bytes:
     max_bytes = get_settings().max_body_bytes
 
     declared = request.headers.get("content-length")
@@ -33,15 +37,19 @@ async def read_body(request: Request) -> dict:
         received.extend(chunk)
         if len(received) > max_bytes:
             raise HTTPException(status_code=413, detail="request body too large")
+    return bytes(received)
 
+async def chat_body(request: Request) -> ChatRequest:
+    raw = await read_raw_body(request)
     try:
-        return json.loads(bytes(received))
-    except ValueError:
-        raise HTTPException(status_code=400, detail="body must be valid JSON")
-
+        return ChatRequest.model_validate_json(raw)
+    except ValidationError as e:
+        first = e.errors()[0]
+        field = ".".join(str(part) for part in first.fields.keys())
+        raise HTTPException(status_code=400, detail=f"invalid request:{field}: {first["msg"]}")
 
 @router.post("/v1/chat/completions", dependencies=[Depends(rate_limited)])
-async def chat_completions(request: Request):
+async def chat_completions(request: Request, body: ChatRequest = Depends(chat_body)):
     settings = get_settings()
     client: httpx.AsyncClient = request.app.state.client
     slots = request.app.state.upstream_slots
@@ -50,9 +58,14 @@ async def chat_completions(request: Request):
     request_id = request.state.request_id
     owner = getattr(request.state, "owner", None)
 
-    body = validate_body(await read_body(request))
-    is_stream = bool(body.get("stream"))
+    max_tokens = body.effective_max_tokens(settings)
+    is_stream = body.stream
     stream_label = str(is_stream).lower()
+
+    payload = body.model_dump(exclude_none=True)
+    payload["max_tokens"] = max_tokens
+    if is_stream:
+        payload["stream_options"] = {"include_usage": True}
 
     def finish(status: int, prompt_tokens: int = 0, completion_tokens: int = 0):
         seconds = time.perf_counter() - start
