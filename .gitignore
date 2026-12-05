@@ -3,7 +3,6 @@
 keys.db
 keys.db-shm
 keys.db-wal
-tests
 *.db
 venv/
 .venv/
