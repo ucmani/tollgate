@@ -8,20 +8,23 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from tollgate import metrics, proxy, system
 from tollgate.config import get_settings
+from tollgate.idempotency import purged_expired
 from tollgate.keys import init_db
 from tollgate.logs import setup_logging
 from tollgate.middleware import add_request_id
 from asyncio import Semaphore
-
+from tollgate.backends import build_backend
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
     setup_logging()
     init_db()
+    purged_expired()
     app.state.client = httpx.AsyncClient(
         timeout=httpx.Timeout(settings.request_timeout_s, connect=settings.connect_timeout_s)
     )
+    app.state.backend = build_backend(settings)
     app.state.upstream_slots = Semaphore(settings.max_concurrent_upstream)
     yield
     await app.state.client.aclose()

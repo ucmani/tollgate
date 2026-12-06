@@ -13,8 +13,8 @@ from tollgate.main import app
 @pytest.fixture(autouse=True)
 def settings_env(tmp_path, monkeypatch):
     monkeypatch.setenv("KEYS_DB_PATH", str(tmp_path / "test.db"))
-    monkeypatch.setenv("VLLM_URL", "http://fake")
-    monkeypatch.setenv("VLLM_API_KEY", "test-upstream-key")
+    monkeypatch.setenv("UPSTREAM_URL", "http://fake")
+    monkeypatch.setenv("UPSTREAM_API_KEY", "test-upstream-key")
     get_settings.cache_clear()
     init_db()
     auth.limiter.reset()
