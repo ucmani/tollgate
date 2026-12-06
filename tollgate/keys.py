@@ -39,7 +39,31 @@ def init_db() -> None:
             status INTEGER NOT NULL,
             prompt_tokens INTEGER NOT NULL DEFAULT 0,
             completion_tokens INTEGER NOT NULL DEFAULT 0
-)""")
+        )""")
+        db.execute("""
+        CREATE TABLE IF NOT EXISTS idempotency_keys (
+            owner TEXT NOT NULL,
+            key TEXT NOT NULL,
+            request_hash TEXT NOT NULL,
+            state TEXT NOT NULL,
+            response_status INTEGER,
+            response_body BLOB,
+            content_type TEXT,
+            created_at REAL NOT NULL,
+            PRIMARY KEY (owner, key)
+        )""")
+        db.execute("""
+        CREATE TABLE IF NOT EXISTS idempotency_keys (
+            owner TEXT NOT NULL,
+            key TEXT NOT NULL,
+            request_hash TEXT NOT NULL,
+            state TEXT NOT NULL,
+            response_status INTEGER,
+            response_body BLOB,
+            content_type TEXT,
+            created_at REAL NOT NULL,
+            PRIMARY KEY (owner, key)
+            )""")
         db.execute("""CREATE INDEX IF NOT EXISTS idx_usage_owner_time ON usage_events (owner, created_at)""")
         db.execute("PRAGMA journal_mode = WAL")
 

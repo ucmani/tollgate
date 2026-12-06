@@ -21,7 +21,7 @@ async def health():
 @router.get("/ready", response_model=ReadyResponse)
 async def ready(request: Request):
     client = request.app.state.client
-    url = f"{get_settings().vllm_url}/health"
+    url = f"{get_settings().upstream_url}/health"
     try:
         response = await client.get(url, timeout=3)
         healthy = response.status_code == 200

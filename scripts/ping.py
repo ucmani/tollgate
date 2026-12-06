@@ -5,21 +5,21 @@ import time
 import httpx
 from tollgate.config import get_settings
 settings = get_settings()
-VLLM_URL = (settings.vllm_url or "").rstrip("/")
-VLLM_API_KEY = settings.vllm_api_key
+UPSTREAM_URL = (settings.upstream_url or "").rstrip("/")
+UPSTREAM_API_KEY = settings.upstream_api_key
 
 
 def require_config():
-    if not VLLM_URL:
-        sys.exit("VLLM_URL is not set. Add it to .env")
-    if not VLLM_API_KEY:
-        sys.exit("VLLM_API_KEY is not set. Add it to .env")
+    if not UPSTREAM_URL:
+        sys.exit("UPSTREAM_URL is not set. Add it to .env")
+    if not UPSTREAM_API_KEY:
+        sys.exit("UPSTREAM_API_KEY is not set. Add it to .env")
 
 
 def request(method, path, timeout=10.0, **kwargs):
-    headers = {"Authorization": f"Bearer {VLLM_API_KEY}"}
+    headers = {"Authorization": f"Bearer {UPSTREAM_API_KEY}"}
     try:
-        return httpx.request(method, f"{VLLM_URL}{path}",
+        return httpx.request(method, f"{UPSTREAM_URL}{path}",
                              headers=headers, timeout=timeout, **kwargs)
     except httpx.TimeoutException:
         sys.exit(f"Timed out calling {path}. Is the pod running and the model loaded?")
@@ -34,7 +34,7 @@ def check_health():
 def get_model_id():
     response = request("GET", "/v1/models")
     if response.status_code == 401:
-        sys.exit("401: the API key was rejected. Check VLLM_API_KEY")
+        sys.exit("401: the API key was rejected. Check UPSTREAM_API_KEY")
     if response.status_code != 200:
         sys.exit(f"Listing models failed: {response.status_code} {response.text}")
     return response.json()["data"][0]["id"]
